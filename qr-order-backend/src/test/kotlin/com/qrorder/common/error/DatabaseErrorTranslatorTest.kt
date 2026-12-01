@@ -48,6 +48,19 @@ class DatabaseErrorTranslatorTest {
     }
 
     @Test
+    fun `exclusion violation maps by constraint name, shift overlap included`() {
+        assertEquals(ErrorCode.SHIFT_OVERLAP, translator.translate(psql("23P01", "conflicting key", "ex_staff_shifts_no_overlap"))!!.errorCode)
+        assertEquals(ErrorCode.DATA_INTEGRITY_VIOLATION, translator.translate(psql("23P01", "conflicting key", "ex_khac"))!!.errorCode)
+    }
+
+    @Test
+    fun `shift unique indexes map to business codes`() {
+        assertEquals(ErrorCode.SHIFT_TEMPLATE_NAME_TAKEN, translator.translate(psql("23505", "dup", "ux_shift_templates_name_lower"))!!.errorCode)
+        assertEquals(ErrorCode.HANDOVER_ALREADY_SUBMITTED, translator.translate(psql("23505", "dup", "uq_shift_handovers_shift"))!!.errorCode)
+        assertEquals(ErrorCode.DUPLICATE_REQUEST_ID, translator.translate(psql("23505", "dup", "uq_shift_handovers_request"))!!.errorCode)
+    }
+
+    @Test
     fun `check, foreign key and concurrency states are classified`() {
         assertEquals(ErrorCode.BUSINESS_RULE_VIOLATION, translator.translate(psql("23514", "check", "ck_bill_net"))!!.errorCode)
         assertEquals(ErrorCode.INVALID_REFERENCE, translator.translate(psql("23503", "fk", "fk_bill_order"))!!.errorCode)

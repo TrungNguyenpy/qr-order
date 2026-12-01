@@ -1,5 +1,5 @@
 """
-Kiểm thử schema QR Order (V1 + V2, và V3, V4 nếu đã áp dụng) trên PostgreSQL 16.
+Kiểm thử schema QR Order (V1 + V2, và V3, V4, V5 nếu đã áp dụng) trên PostgreSQL 16.
 Mỗi case chạy trong một transaction riêng và COMMIT (để trigger DEFERRED chạy).
 expect=None  -> phải thành công
 expect="..." -> phải lỗi và thông báo lỗi chứa chuỗi này
@@ -648,6 +648,98 @@ if HAS_V4:
     run("V4: tên chủ tài khoản rỗng bị chặn", S + "bank_account_name='   '", "ck_restaurant_settings_bank_account_name")
     run("V4: xóa cấu hình (cả ba NULL) được phép",
         S + "bank_bin=NULL, bank_account_no=NULL, bank_account_name=NULL")
+
+# --------------------------------------------------------------------------- 17. V5: ca làm việc + chốt ca
+HAS_V5 = bool(q("SELECT to_regclass('public.staff_shifts')")[0][0])
+if HAS_V5:
+    SH = ("INSERT INTO staff_shifts (user_id, work_date, shift_name, start_time, end_time, start_at, end_at, created_by{extra}) "
+          "VALUES ({uid}, (TIMESTAMPTZ '{s}' AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, 'Ca', '08:00', '12:00', "
+          "TIMESTAMPTZ '{s}', TIMESTAMPTZ '{e}', {adm}{vals})")
+
+    def shift_sql(user, s, e, extra="", vals=""):
+        return SH.format(uid=U[user], s=s, e=e, adm=U["admin1"], extra=extra, vals=vals)
+
+    run("V5: tạo ca hợp lệ", shift_sql("staff1", "2031-01-05 01:00+00", "2031-01-05 05:00+00"))
+    run("V5: ca chồng giờ cùng nhân viên bị chặn (EXCLUDE)",
+        shift_sql("staff1", "2031-01-05 03:00+00", "2031-01-05 07:00+00"), "ex_staff_shifts_no_overlap")
+    run("V5: ca liền kề (end = start) không bị coi là chồng",
+        shift_sql("staff1", "2031-01-05 05:00+00", "2031-01-05 09:00+00"))
+    run("V5: nhân viên khác cùng giờ được phép",
+        shift_sql("staff2", "2031-01-05 01:00+00", "2031-01-05 05:00+00"))
+    run("V5: end_at <= start_at bị chặn",
+        shift_sql("staff2", "2031-02-05 05:00+00", "2031-02-05 01:00+00"), "ck_staff_shifts_range")
+    run("V5: work_date lệch start_at bị chặn",
+        "INSERT INTO staff_shifts (user_id, work_date, shift_name, start_time, end_time, start_at, end_at, created_by) "
+        f"VALUES ({U['staff2']}, DATE '2031-03-01', 'Ca', '08:00', '12:00', TIMESTAMPTZ '2031-03-05 01:00+00', "
+        f"TIMESTAMPTZ '2031-03-05 05:00+00', {U['admin1']})", "ck_staff_shifts_work_date")
+    run("V5: CHECKED_IN thiếu check_in_at bị chặn",
+        shift_sql("staff2", "2031-04-05 01:00+00", "2031-04-05 05:00+00", ", status", ", 'CHECKED_IN'"),
+        "ck_staff_shifts_attendance")
+    run("V5: CANCELLED thiếu lý do bị chặn",
+        shift_sql("staff2", "2031-05-05 01:00+00", "2031-05-05 05:00+00", ", status", ", 'CANCELLED'"),
+        "ck_staff_shifts_cancel")
+    run("V5: trạng thái lạ bị chặn (một CHECK của bảng từ chối)",
+        shift_sql("staff2", "2031-06-05 01:00+00", "2031-06-05 05:00+00", ", status", ", 'WEIRD'"),
+        'violates check constraint "ck_staff_shifts_')
+    run("V5: opening_cash âm bị chặn",
+        shift_sql("staff2", "2031-07-05 01:00+00", "2031-07-05 05:00+00", ", opening_cash", ", -1"),
+        "ck_staff_shifts_opening_cash")
+    run("V5: auto_checked_out chỉ hợp lệ với ca COMPLETED",
+        shift_sql("staff2", "2031-08-05 01:00+00", "2031-08-05 05:00+00", ", auto_checked_out", ", true"),
+        "ck_staff_shifts_auto_checkout")
+    run("V5: xóa cứng ca bị chặn", "DELETE FROM staff_shifts", "")
+    run("V5: mẫu ca trùng tên (không phân biệt hoa thường) bị chặn",
+        f"INSERT INTO shift_templates (name, start_time, end_time, created_by) VALUES ('Ca Sáng','07:00','12:00',{U['admin1']}), "
+        f"('ca sáng ','13:00','17:00',{U['admin1']})", "ux_shift_templates_name_lower")
+    run("V5: mẫu ca start = end bị chặn",
+        f"INSERT INTO shift_templates (name, start_time, end_time, created_by) VALUES ('X','07:00','07:00',{U['admin1']})",
+        "ck_shift_templates_times")
+    run("V5: restaurant_settings.require_shift_checkin_qr mặc định false",
+        "SELECT 1 FROM restaurant_settings WHERE require_shift_checkin_qr = false")
+
+    # Phiếu chốt ca: chèn bằng ca COMPLETED riêng.
+    done = q("INSERT INTO staff_shifts (user_id, work_date, shift_name, start_time, end_time, start_at, end_at, status, "
+             "check_in_at, check_out_at, opening_cash, created_by) VALUES (%s, DATE '2031-09-05', 'Ca', '08:00', '12:00', "
+             "TIMESTAMPTZ '2031-09-05 01:00+00', TIMESTAMPTZ '2031-09-05 05:00+00', 'COMPLETED', "
+             "TIMESTAMPTZ '2031-09-05 01:00+00', TIMESTAMPTZ '2031-09-05 05:00+00', 1000000, %s) RETURNING id",
+             (U["staff1"], U["admin1"]))[0][0]
+
+    def handover_sql(shift_id, user, rid, exp, closing, var, extra="", vals=""):
+        return ("INSERT INTO shift_handovers (staff_shift_id, user_id, request_id, window_from, window_to, opening_cash, "
+                f"cash_sales, expected_cash, closing_cash, variance{extra}) VALUES ({shift_id}, {U[user]}, '{rid}', "
+                "TIMESTAMPTZ '2031-09-05 01:00+00', TIMESTAMPTZ '2031-09-05 05:00+00', 1000000, "
+                f"500000, {exp}, {closing}, {var}{vals})")
+
+    HR = uid()
+    run("V5: phiếu chốt ca hợp lệ (thừa 1.000đ)", handover_sql(done, "staff1", HR, 1500000, 1501000, 1000))
+    run("V5: mỗi ca chỉ có một phiếu", handover_sql(done, "staff1", uid(), 1500000, 1500000, 0), "uq_shift_handovers_shift")
+    other = q("INSERT INTO staff_shifts (user_id, work_date, shift_name, start_time, end_time, start_at, end_at, status, "
+              "check_in_at, check_out_at, opening_cash, created_by) VALUES (%s, DATE '2031-09-07', 'Ca', '08:00', '12:00', "
+              "TIMESTAMPTZ '2031-09-07 01:00+00', TIMESTAMPTZ '2031-09-07 05:00+00', 'COMPLETED', "
+              "TIMESTAMPTZ '2031-09-07 01:00+00', TIMESTAMPTZ '2031-09-07 05:00+00', 1000000, %s) RETURNING id",
+              (U["staff1"], U["admin1"]))[0][0]
+    run("V5: phiếu ghi tên người khác cho ca của staff1 bị chặn (FK kép shift+user)",
+        handover_sql(other, "staff2", uid(), 1500000, 1500000, 0), "fk_shift_handovers_shift")
+    run("V5: expected_cash sai công thức bị chặn",
+        handover_sql(q("INSERT INTO staff_shifts (user_id, work_date, shift_name, start_time, end_time, start_at, end_at, status, "
+                       "check_in_at, check_out_at, opening_cash, created_by) VALUES (%s, DATE '2031-09-06', 'Ca', '08:00', '12:00', "
+                       "TIMESTAMPTZ '2031-09-06 01:00+00', TIMESTAMPTZ '2031-09-06 05:00+00', 'COMPLETED', "
+                       "TIMESTAMPTZ '2031-09-06 01:00+00', TIMESTAMPTZ '2031-09-06 05:00+00', 1000000, %s) RETURNING id",
+                       (U["staff1"], U["admin1"]))[0][0], "staff1", uid(), 999, 999, 0),
+        "ck_shift_handovers_expected")
+    run("V5: sửa số liệu phiếu bị chặn", "UPDATE shift_handovers SET closing_cash = closing_cash + 1, variance = variance + 1",
+        "SHIFT_HANDOVER_SNAPSHOT_IMMUTABLE")
+    run("V5: tự duyệt phiếu của chính mình bị chặn",
+        f"UPDATE shift_handovers SET status='APPROVED', reviewed_by={U['staff1']}, reviewed_at=now()",
+        "ck_shift_handovers_no_self_review")
+    run("V5: Manager duyệt phiếu được (PENDING_REVIEW -> FLAGGED kèm ghi chú)",
+        f"UPDATE shift_handovers SET status='FLAGGED', reviewed_by={U['manager1']}, reviewed_at=now(), review_note='lệch'")
+    run("V5: FLAGGED -> APPROVED được (một lần, kèm ghi chú)",
+        f"UPDATE shift_handovers SET status='APPROVED', reviewed_by={U['manager1']}, reviewed_at=now(), review_note='đã giải trình'")
+    run("V5: APPROVED là trạng thái cuối",
+        f"UPDATE shift_handovers SET status='FLAGGED', reviewed_by={U['manager1']}, reviewed_at=now(), review_note='x'",
+        "INVALID_HANDOVER_TRANSITION")
+    run("V5: xóa cứng phiếu chốt ca bị chặn", "DELETE FROM shift_handovers", "")
 
 # --------------------------------------------------------------------------- report
 passed = sum(1 for _, ok, _ in results if ok)

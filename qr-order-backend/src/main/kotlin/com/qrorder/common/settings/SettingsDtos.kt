@@ -33,6 +33,8 @@ data class RestaurantSettingsResponse(
     val bankAccountNo: String?,
     val bankAccountName: String?,
     val bankConfigured: Boolean,
+    /** V5: bắt buộc mã QR động (TOTP 30 giây) khi nhân viên Vào ca. */
+    val requireShiftCheckinQr: Boolean,
     val timezone: String,
     val moneyRoundingMode: String,
     val pricesIncludeVat: Boolean,
@@ -60,6 +62,7 @@ data class RestaurantSettingsResponse(
             bankAccountNo = s.bankAccountNo,
             bankAccountName = s.bankAccountName,
             bankConfigured = s.bankBin != null,
+            requireShiftCheckinQr = s.requireShiftCheckinQr,
             timezone = s.timezone,
             moneyRoundingMode = s.moneyRoundingMode,
             pricesIncludeVat = s.pricesIncludeVat,
@@ -120,6 +123,12 @@ data class UpdateRestaurantSettingsRequest(
     val bankBin: String? = null,
     val bankAccountNo: String? = null,
     val bankAccountName: String? = null,
+
+    /**
+     * V5: bật/tắt yêu cầu mã QR động khi Vào ca. Tùy chọn để client cũ (không gửi trường này) vẫn dùng được:
+     * null = giữ nguyên giá trị hiện tại.
+     */
+    val requireShiftCheckinQr: Boolean? = null,
 
     @field:NotNull(message = "Thiếu version (optimistic locking)")
     @field:PositiveOrZero(message = "version không hợp lệ")

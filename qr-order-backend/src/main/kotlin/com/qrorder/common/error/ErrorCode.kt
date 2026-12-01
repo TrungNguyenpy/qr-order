@@ -154,6 +154,27 @@ enum class ErrorCode(
     /** BE-34: groupBy=SHIFT khi chưa cấu hình ca (app.report.shifts) hoặc mã ca không tồn tại. */
     REPORT_SHIFT_NOT_CONFIGURED(HttpStatus.UNPROCESSABLE_ENTITY, "Chưa cấu hình ca làm việc hoặc mã ca không tồn tại"),
 
+    // ---------------------------------------------------------------- Chia ca & Chốt ca (V5)
+    /** Ca không ở trạng thái cho phép thao tác (ví dụ vào ca khi đã COMPLETED, hủy ca đã vào ca, đang ở ca khác). */
+    SHIFT_INVALID_STATE(HttpStatus.CONFLICT, "Ca làm việc không ở trạng thái cho phép thao tác này"),
+    /** Vào ca sớm hơn cho phép (app.shift.check-in-early-minutes trước giờ bắt đầu). */
+    SHIFT_CHECK_IN_TOO_EARLY(HttpStatus.CONFLICT, "Chưa đến giờ được vào ca"),
+    /** Ca đã kết thúc: không vào ca, không tạo/sửa/hủy; Manager dùng /adjust hoặc /mark-absent. */
+    SHIFT_ALREADY_ENDED(HttpStatus.CONFLICT, "Ca làm việc đã kết thúc"),
+    SHIFT_TEMPLATE_INACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Mẫu ca đã ngừng sử dụng"),
+    /** Nhân viên không tồn tại, không hoạt động hoặc role không được xếp ca. */
+    SHIFT_USER_NOT_ASSIGNABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Nhân viên không thể được xếp ca"),
+    /** Mã QR chấm công (TOTP 30 giây) thiếu, sai hoặc hết hạn khi require_shift_checkin_qr = true. */
+    INVALID_SHIFT_CHECKIN_CODE(HttpStatus.UNPROCESSABLE_ENTITY, "Mã chấm công không đúng hoặc đã hết hạn"),
+    /** Thu ngân phải nộp phiếu chốt ca mới được tan ca. */
+    HANDOVER_REQUIRED(HttpStatus.CONFLICT, "Thu ngân phải chốt ca và bàn giao tiền mặt trước khi tan ca"),
+    /** Người gọi không phải chủ ca hoặc không có PAYMENT_PROCESS để chốt ca. */
+    HANDOVER_NOT_ALLOWED(HttpStatus.FORBIDDEN, "Không được chốt ca này"),
+    /** Còn giao dịch thanh toán/hoàn tiền PENDING do nhân viên này tạo: xử lý xong mới chốt ca. */
+    HANDOVER_HAS_PENDING_PAYMENT(HttpStatus.CONFLICT, "Còn giao dịch thanh toán hoặc hoàn tiền đang chờ, cần xử lý trước khi chốt ca"),
+    /** Manager không được duyệt/đánh dấu phiếu chốt ca của chính mình. */
+    HANDOVER_SELF_REVIEW_FORBIDDEN(HttpStatus.FORBIDDEN, "Không được duyệt phiếu chốt ca của chính mình"),
+
     // ---------------------------------------------------------------- Vi phạm unique có tên (DB_CONSTRAINT)
     USERNAME_TAKEN(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại", Source.DB_CONSTRAINT),
     CATEGORY_NAME_TAKEN(HttpStatus.CONFLICT, "Tên danh mục đã tồn tại", Source.DB_CONSTRAINT),
@@ -170,6 +191,10 @@ enum class ErrorCode(
     SERVICE_CALL_ALREADY_OPEN(HttpStatus.CONFLICT, "Yêu cầu cùng loại đang được xử lý", Source.DB_CONSTRAINT),
     PERMISSION_ALREADY_GRANTED(HttpStatus.CONFLICT, "Người dùng đã có quyền này", Source.DB_CONSTRAINT),
     CANCEL_REQUEST_ALREADY_PENDING(HttpStatus.CONFLICT, "Món đã có yêu cầu hủy đang chờ duyệt", Source.DB_CONSTRAINT),
+    /** V5: ex_staff_shifts_no_overlap (SQLSTATE 23P01, ràng buộc EXCLUDE) - nhân viên đã có ca chồng giờ. */
+    SHIFT_OVERLAP(HttpStatus.CONFLICT, "Nhân viên đã có ca làm việc trùng giờ", Source.DB_CONSTRAINT),
+    SHIFT_TEMPLATE_NAME_TAKEN(HttpStatus.CONFLICT, "Tên mẫu ca đã tồn tại", Source.DB_CONSTRAINT),
+    HANDOVER_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "Ca này đã có phiếu chốt ca", Source.DB_CONSTRAINT),
 
     // ---------------------------------------------------------------- Mã trigger PostgreSQL (DB_TRIGGER)
     // 409 - xung đột trạng thái
@@ -191,6 +216,8 @@ enum class ErrorCode(
     PENDING_PAYMENT_EXISTS(HttpStatus.CONFLICT, "Bill còn giao dịch thanh toán đang chờ", Source.DB_TRIGGER),
     VOID_NOT_COMPLETE(HttpStatus.CONFLICT, "Chưa hoàn đủ tiền, chưa thể hoàn tất Void", Source.DB_TRIGGER),
     REFRESH_TOKEN_ALREADY_REVOKED(HttpStatus.CONFLICT, "Refresh token đã bị thu hồi", Source.DB_TRIGGER),
+    /** V5: APPROVED là trạng thái cuối; FLAGGED chỉ sang APPROVED; không quay về PENDING_REVIEW. */
+    INVALID_HANDOVER_TRANSITION(HttpStatus.CONFLICT, "Chuyển trạng thái phiếu chốt ca không hợp lệ", Source.DB_TRIGGER),
 
     // 422 - vượt giới hạn tiền
     PAYMENT_EXCEEDS_REMAINING(HttpStatus.UNPROCESSABLE_ENTITY, "Số tiền thu vượt quá số còn phải thu của Bill", Source.DB_TRIGGER),
@@ -210,6 +237,7 @@ enum class ErrorCode(
     BILL_PAYMENT_STATUS_MISMATCH(HttpStatus.INTERNAL_SERVER_ERROR, "Trạng thái thanh toán của Bill không khớp số tiền đã thu", Source.DB_TRIGGER),
     REFRESH_TOKEN_IMMUTABLE(HttpStatus.INTERNAL_SERVER_ERROR, "Refresh token không được sửa", Source.DB_TRIGGER),
     REFRESH_TOKEN_ROTATION_INCOMPLETE(HttpStatus.INTERNAL_SERVER_ERROR, "Xoay vòng refresh token chưa hoàn tất", Source.DB_TRIGGER),
+    SHIFT_HANDOVER_SNAPSHOT_IMMUTABLE(HttpStatus.INTERNAL_SERVER_ERROR, "Số liệu phiếu chốt ca không được sửa", Source.DB_TRIGGER),
     ;
 
     enum class Source { APPLICATION, DB_TRIGGER, DB_CONSTRAINT }

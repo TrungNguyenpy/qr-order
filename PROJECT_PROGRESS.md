@@ -527,6 +527,7 @@ Câu hỏi đã được người dùng chốt 21/11/2026 (E1 "Giai đoạn 5"):
 | 26/11/2026 | VietQR - chuyển khoản, thu ngân xác nhận tay (Backend V4 + Admin + Customer Web + Staff App) | Người dùng chốt: tài khoản nhận tiền lưu ở `restaurant_settings` (V4, Admin cập nhật có `version` + audit); QR hiển thị ở Customer Web (hóa đơn tạm tính) và Staff App (hộp thoại Thu tiền, chọn Chuyển khoản). Viết mã theo mục "VietQR" bên dưới. **Đã chạy được:** V4 trên PostgreSQL 16 (bộ schema 191/191, 10 case V4 mới); Admin: lint/typecheck/52 test/build; Customer Web: lint/typecheck/66 test/build. **Chưa chạy được:** biên dịch Kotlin, Gradle (unit + IT), `flutter analyze`/`flutter test` (sandbox chặn tải Gradle/Maven và không có Flutter SDK). Trạng thái `IN PROGRESS` chờ người dùng chạy. Không sửa V1-V3 |
 
 | 27/11/2026 | **Nghiệm thu cuối - chốt sổ dự án** | Người dùng báo (AI chỉ có báo cáo bằng chữ): kiểm thử thật thành công các nhánh biên còn mở của Customer Web (nhập PIN bàn; `cancel-requests` món đang chế biến + Manager duyệt; tự khóa/đóng phiên `SESSION_CLOSED`; hiển thị và quét VietQR động bằng điện thoại thật qua mạng LAN) và cả 3 workflow GitHub Actions (`backend-ci`, `admin-dashboard-ci`, `customer-web-ci`) xanh. Kết quả: Customer Web (C0), VietQR và toàn dự án chuyển `COMPLETED`. Chưa báo riêng và chỉ phủ bởi test tự động: hết hạn/gia hạn JWT, replay `clientRequestId`, `MAX_PENDING_BATCHES_REACHED`, `PRODUCT_NOT_AVAILABLE`, `/topic/menu`, `429`, reconnect. Viết lại `README.md` gốc làm trang giới thiệu (bản README backend chi tiết vẫn ở `qr-order-backend/README.md`). Không đổi mã nguồn. Còn lại ngoài phạm vi: hardening GĐ8, xem trước QR ở Admin, đối soát chuyển khoản tự động, README `staff_app/` cần cập nhật (còn ghi Đợt 1 `IN PROGRESS`) |
+| 01/12/2026 | Ca làm việc & chốt ca tiền mặt - Đợt 1 (Backend) | Người dùng chốt Q1-Q11 + QR chấm công động TOTP. AI viết `V5__add_staff_shifts_and_handover.sql` (shift_templates, staff_shifts, shift_handovers, cột `restaurant_settings.require_shift_checkin_qr`), package `shift/` (template, lịch ca, chấm công, chốt ca, tự tan ca, mã TOTP), `/topic/shifts`, ErrorCode mới, test. Đã chạy trên PostgreSQL 16: `tools/schema-test/run_all.sh` 216/216 PASS (29 bảng). **Chưa biên dịch Kotlin, chưa chạy `.\gradlew.bat build`** (Maven Central bị chặn trong môi trường AI). Chờ người dùng build -> `IN PROGRESS` |
 
 <!-- STAFF_APP_DOT1:START -->
 ## Staff App (Flutter) — Đợt 1: nền tảng, xác thực, sơ đồ bàn
@@ -682,3 +683,32 @@ Câu hỏi đã được người dùng chốt 21/11/2026 (E1 "Giai đoạn 5"):
 1. ~~Chạy `.\gradlew.bat build`, `cd staff_app && flutter analyze && flutter test`; sửa lỗi nếu có.~~ Đã xong.
 2. ~~Thử thật~~ (đã xong): cấu hình ngân hàng ở Admin; Customer Web hiện QR khi có Bill; Staff chọn Chuyển khoản, thu một phần, thu đủ (QR biến mất); chưa cấu hình thì không có QR; quét thử bằng app ngân hàng.
 <!-- VIETQR:END -->
+
+<!-- SHIFT:START -->
+## Ca làm việc & chốt ca tiền mặt (Shift Scheduling & Cash Handover)
+
+**Trạng thái: `IN PROGRESS`** (01/12/2026) - Đợt 1 (Database + Backend + test) đã có mã; **chưa biên dịch Kotlin, chưa chạy test Spring/Testcontainers** (không tải được Gradle dependency trong môi trường AI). Đợt 2 (Admin Dashboard) và Đợt 3 (Staff App): `NOT STARTED`. Không đánh `COMPLETED` cho tới khi người dùng báo kết quả `.\gradlew.bat build`.
+
+### B. Đã triển khai (Đợt 1)
+- **Database:** `V5__add_staff_shifts_and_handover.sql` (không sửa V1-V4): `shift_templates`, `staff_shifts` (EXCLUDE gist chống chồng ca, CHECK trạng thái/mốc vào-ra/hủy), `shift_handovers` (CHECK công thức `expected_cash`, `variance`; trigger `fn_shift_handover_guard` chặn sửa số liệu, APPROVED là cuối, FLAGGED -> APPROVED một lần), trigger chặn xóa cứng, `restaurant_settings.require_shift_checkin_qr`. Cần extension `btree_gist`.
+- **Backend:** package `shift/` (`config`, `domain`, `dto`, `event`, `repository`, `service`, `api`), `notification/shift/ShiftTopicNotifier`, `StompTopicAuthorizer` (+`/topic/shifts`), `DatabaseErrorTranslator` (SQLSTATE 23P01), `ErrorCode` mới, `RestaurantSettings` (+cờ), `application.yml` (`app.shift.*`, env `SHIFT_*`), `.env.example`.
+- **API:** `/api/v1/shift-templates` (GET, POST, PUT `/{id}`, POST `/{id}/active`); `/api/v1/shifts` (GET, `/assignable-staff`, `/overdue`, `/checkin-qr`, POST, `/bulk`, `/copy-week`, PUT `/{id}`, `/{id}/cancel|mark-absent|adjust`, `/my`, `/{id}/check-in|check-out`); `/api/v1/shifts/{id}/handover-preview`, `/shifts/{id}/handover`; `/api/v1/shift-handovers` (+`/{id}`, `/{id}/approve|flag`).
+- **Test:** unit `ShiftCheckinCodeTest` (vector RFC 6238), `ShiftTimesTest`; IT `ShiftTemplateIT`, `ShiftScheduleIT`, `ShiftAttendanceIT`, `ShiftHandoverIT`, `ShiftAutoCloseIT`; cập nhật `ProductionMigrationIT`, `DevMigrationAndSchemaIT` (V5, 29 bảng, 48 trigger), `DbCleaner`, `ErrorCodeCoverageTest`, `StompTopicAuthorizerTest`, `DatabaseErrorTranslatorTest`, `RestaurantSettingsIT`; schema `test_schema.py` (+25 case V5) và `run_all.sh`.
+
+### D. Vấn đề / chưa xác nhận
+- **Chưa chạy (AI):** biên dịch Kotlin, `.\gradlew.bat build` (484 test cũ + test mới). Mã Spring/JPA và IT viết tay, chưa kiểm chứng.
+- **Đã chạy (AI, 01/12/2026):** V5 trên PostgreSQL 16 (production V1->V3->V4->V5 và dev V1->V5): `tools/schema-test/run_all.sh` 216/216 PASS.
+- Race: giao dịch thanh toán bắt đầu trước giao dịch chốt ca nhưng commit sau có thể không thuộc ca nào.
+- MANAGER đang trong ca cũng phải nộp phiếu chốt ca (coi như có PAYMENT_PROCESS ngầm).
+- `btree_gist` có thể không bật được trên một số dịch vụ PostgreSQL quản lý (Supabase/Neon): kiểm tra trước khi triển khai.
+- `adjust` bị chặn khi ca đã có phiếu chốt ca mà đổi giờ vào/ra. Mốc `to` của cửa sổ chốt ca là thời điểm bắt đầu giao dịch (`DbClock.now()`).
+
+### E. Quyết định kỹ thuật
+- Q1-Q11 (người dùng chốt 01/12/2026): ADMIN/MANAGER quản lý lịch; chỉ MANAGER duyệt/đánh dấu phiếu, không tự duyệt; vào ca từ 30 phút trước giờ bắt đầu tới hết ca; tự tan ca 120 phút sau giờ kết thúc (trừ thu ngân), không tự đánh vắng; doanh thu phiếu = payment SUCCESS do thu ngân xác nhận trong [check_in, lúc nộp] trừ hoàn tiền mặt; thu ngân phải nộp phiếu để ra ca; nhiều ca/ngày không chồng giờ; thao tác lô all-or-nothing; APPROVED là cuối.
+- QR chấm công động: TOTP RFC 6238 (HMAC-SHA256, 30 giây, 6 số), khóa suy ra từ `QR_TOKEN_SECRET`, bật bằng `require_shift_checkin_qr`; chống đoán mã bằng `JoinRateLimiter`.
+
+### F. Việc tiếp theo
+1. Người dùng chạy `cd qr-order-backend && .\gradlew.bat build`, báo kết quả; AI sửa lỗi biên dịch/test nếu có rồi mới chuyển trạng thái.
+2. Đợt 2: Admin Dashboard (mẫu ca, lịch ca, duyệt phiếu, nút "Mã QR chấm công tại quầy" đếm ngược 30 giây, công tắc cấu hình) + Vitest.
+3. Đợt 3: Staff App (vào ca quét/nhập mã 6 số, `openingCash`, màn chốt ca) + Flutter test.
+<!-- SHIFT:END -->

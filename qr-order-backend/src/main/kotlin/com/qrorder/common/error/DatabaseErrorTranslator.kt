@@ -24,6 +24,7 @@ data class TranslatedDbError(
  * - SQLSTATE P0001 (RAISE EXCEPTION trong trigger): thông điệp có dạng `MA_LOI: mô tả`
  *   (DATABASE_DESIGN.md §1) -> [ErrorCode.fromTriggerCode].
  * - 23505 unique: theo tên constraint/index (bảng [UNIQUE_CONSTRAINTS]), mặc định DUPLICATE_RESOURCE.
+ * - 23P01 exclusion (V5): theo tên constraint ([EXCLUSION_CONSTRAINTS]), mặc định DATA_INTEGRITY_VIOLATION.
  * - 23514 check: BUSINESS_RULE_VIOLATION (service lẽ ra đã validate trước).
  * - 23503 foreign key: INVALID_REFERENCE.
  * - 40001/40P01/55P03 (serialization, deadlock, lock): CONCURRENT_MODIFICATION.
@@ -49,6 +50,7 @@ class DatabaseErrorTranslator {
             SQLSTATE_UNIQUE_VIOLATION -> (UNIQUE_CONSTRAINTS[constraint] ?: ErrorCode.DUPLICATE_RESOURCE) to null
             SQLSTATE_CHECK_VIOLATION -> ErrorCode.BUSINESS_RULE_VIOLATION to null
             SQLSTATE_FOREIGN_KEY_VIOLATION -> ErrorCode.INVALID_REFERENCE to null
+            SQLSTATE_EXCLUSION_VIOLATION -> (EXCLUSION_CONSTRAINTS[constraint] ?: ErrorCode.DATA_INTEGRITY_VIOLATION) to null
             SQLSTATE_NOT_NULL_VIOLATION -> ErrorCode.DATA_INTEGRITY_VIOLATION to null
             in CONCURRENCY_STATES -> ErrorCode.CONCURRENT_MODIFICATION to null
             else -> return null
@@ -81,6 +83,8 @@ class DatabaseErrorTranslator {
         const val SQLSTATE_CHECK_VIOLATION = "23514"
         const val SQLSTATE_FOREIGN_KEY_VIOLATION = "23503"
         const val SQLSTATE_NOT_NULL_VIOLATION = "23502"
+        /** Ràng buộc EXCLUDE (V5: chống chồng giờ ca làm việc). */
+        const val SQLSTATE_EXCLUSION_VIOLATION = "23P01"
         private val CONCURRENCY_STATES = setOf("40001", "40P01", "55P03")
 
         // Thông điệp server: "MA_LOI: ..."; thông điệp JDBC dự phòng có tiền tố "ERROR: ".
@@ -105,6 +109,15 @@ class DatabaseErrorTranslator {
             "ux_item_cancel_request_pending" to ErrorCode.CANCEL_REQUEST_ALREADY_PENDING,
             // Hai lần rotation song song cùng family: bên chậm hơn coi như xung đột đồng thời.
             "ux_refresh_token_family_active" to ErrorCode.CONCURRENT_MODIFICATION,
+            // V5: chia ca & chốt ca.
+            "ux_shift_templates_name_lower" to ErrorCode.SHIFT_TEMPLATE_NAME_TAKEN,
+            "uq_shift_handovers_shift" to ErrorCode.HANDOVER_ALREADY_SUBMITTED,
+            "uq_shift_handovers_request" to ErrorCode.DUPLICATE_REQUEST_ID,
+        )
+
+        /** Ràng buộc EXCLUDE có ý nghĩa nghiệp vụ (SQLSTATE 23P01). */
+        val EXCLUSION_CONSTRAINTS: Map<String, ErrorCode> = mapOf(
+            "ex_staff_shifts_no_overlap" to ErrorCode.SHIFT_OVERLAP,
         )
 
         fun extractTriggerCode(message: String?): String? =

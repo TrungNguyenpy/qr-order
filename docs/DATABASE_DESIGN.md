@@ -1249,6 +1249,7 @@ src/main/resources/
 ```
 
 - Production: `spring.flyway.locations=classpath:db/migration`. Dev: thêm `classpath:db/seed-dev`. Không dùng `ddl-auto` ở production (`validate` hoặc `none`).
+- V4 (VietQR) và V5 (ca làm việc, chốt ca) cũng nằm trong `db/migration`; production có lịch sử V1, V3, V4, V5. Migration kế tiếp là V6. (Ghi chú cũ bên dưới viết cho thời điểm V3.)
 - Vì `V2` đã dành cho seed dev, migration production đánh số từ V3: production có lịch sử V1, V3 (Flyway chấp nhận khoảng trống version), dev có V1, V2, V3. Migration kế tiếp là V4.
 - V3 có câu lệnh backfill: món đã tồn tại trước V3 nhận một dòng lịch sử `SYSTEM` với trạng thái hiện tại (đã test ở môi trường có dữ liệu).
 - Spring Boot 3.3+ (Flyway 10+) cần thêm module `flyway-database-postgresql`.
@@ -1305,3 +1306,15 @@ Các điểm dưới đây do người thiết kế đặt để hiện thực S
 | DB-13 | Flyway CLI chưa chạy được trong môi trường thiết kế (không tải được từ Maven Central) | V1, V2, V3 đã chạy bằng `psql --single-transaction`; chạy lại bằng Flyway thật ở Giai đoạn 0 | Mở (không chặn) |
 | DB-14 | Lịch sử món đọc người thực hiện từ cột trên `order_item`; nếu service quên đặt thì lịch sử ghi lại người của lần trước | Quy ước bắt buộc ở mục 5.3 (12); nên có test service kiểm tra khi làm module Order | Ghi nhận |
 
+## 11. Bổ sung V5: ca làm việc và chốt ca tiền mặt
+
+File: `src/main/resources/db/migration/V5__add_staff_shifts_and_handover.sql` (mọi môi trường). Cần extension `btree_gist`.
+
+| Bảng | Vai trò | Ràng buộc chính |
+| --- | --- | --- |
+| `shift_templates` | Mẫu ca (Ca sáng, tối; hỗ trợ ca qua đêm) | tên duy nhất không phân biệt hoa thường (`ux_shift_templates_name_lower`); `start_time <> end_time` |
+| `staff_shifts` | Ca của từng nhân viên theo ngày; lưu ảnh chụp giờ ca | `ex_staff_shifts_no_overlap` (EXCLUDE gist: cùng user không chồng giờ, bỏ qua CANCELLED/ABSENT); CHECK `status`, mốc vào/ra khớp trạng thái, `work_date` khớp `start_at` theo Asia/Ho_Chi_Minh, thông tin hủy đầy đủ |
+| `shift_handovers` | Phiếu chốt ca thu ngân: ảnh chụp bất biến | 1 phiếu/ca (`uq_shift_handovers_shift`); `request_id` duy nhất (idempotent); FK kép `(staff_shift_id, user_id)`; `expected_cash = opening_cash + cash_sales - cash_refunds`; `variance = closing_cash - expected_cash`; không tự duyệt |
+| `restaurant_settings.require_shift_checkin_qr` | Bật yêu cầu mã TOTP khi vào ca | `BOOLEAN NOT NULL DEFAULT false` |
+
+Trigger mới: `trg_shift_handovers_guard` (`SHIFT_HANDOVER_SNAPSHOT_IMMUTABLE`, `INVALID_HANDOVER_TRANSITION`) và `trg_*_no_delete` cho 3 bảng (chặn xóa cứng, BR-A03). Tổng sau V5: 29 bảng, 48 trigger. `audit_log.action` mới: `SHIFT_TEMPLATE_CREATED|UPDATED|ACTIVATED|DEACTIVATED`, `SHIFT_CREATED|UPDATED|CANCELLED|MARKED_ABSENT|CHECKED_IN|CHECKED_OUT|AUTO_CHECKED_OUT|ADJUSTED`, `HANDOVER_SUBMITTED|APPROVED|FLAGGED`. Kiểm thử: `tools/schema-test/run_all.sh` 216/216 PASS (01/12/2026).

@@ -43,7 +43,7 @@ flowchart LR
         MOD["auth · menu · table · order<br/>billing · notification · report · common"]
     end
 
-    DB[("PostgreSQL 16<br/>Flyway V1 - V4")]
+    DB[("PostgreSQL 16<br/>Flyway V1 - V5")]
     VQ["VietQR<br/>img.vietqr.io"]
     CL["Cloudinary<br/>ảnh món ăn"]
 
@@ -95,7 +95,7 @@ sequenceDiagram
 - **RBAC với quyền động:** vai trò ADMIN / MANAGER / STAFF / KITCHEN cộng quyền chi tiết theo người dùng (ví dụ `PAYMENT_PROCESS`, `SESSION_FORCE_CLOSE`); Manager mặc định có quyền nghiệp vụ, các vai trò khác cấp theo permission, mọi thay đổi vai trò/quyền đều xác thực lại mật khẩu và ghi audit log.
 - **Guest Session an toàn:** token QR có chữ ký, JWT khách gắn với phiên bàn và kiểm tra phiên còn mở ở cả REST lẫn WebSocket; gia hạn token tuần tự một luồng (single-flight) để không đua nhau; PIN bàn và giới hạn tần suất (`429` + `Retry-After`).
 - **VietQR động, thu ngân xác nhận tay:** backend dựng sẵn URL ảnh QR (số tài khoản nhận tiền cấu hình trong Admin, lưu ở DB); nội dung chuyển khoản là số hóa đơn; không phụ thuộc cổng thanh toán trung gian.
-- **Migration có kiểm soát:** Flyway V1 → V4, Hibernate `validate` (không `ddl-auto`), tách dữ liệu seed dev khỏi production.
+- **Migration có kiểm soát:** Flyway V1 → V5, Hibernate `validate` (không `ddl-auto`), tách dữ liệu seed dev khỏi production.
 - **Kiểm thử tự động và CI:**
 
 | Thành phần | Kiểm thử | CI (GitHub Actions) |
@@ -169,7 +169,7 @@ WS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
 ```
 
 ```bash
-# 2) Khởi động PostgreSQL 16 + Backend (profile dev, tự chạy Flyway V1 → V4 + dữ liệu mẫu)
+# 2) Khởi động PostgreSQL 16 + Backend (profile dev, tự chạy Flyway V1 → V5 + dữ liệu mẫu)
 docker compose up -d --build
 
 # Kiểm tra: Swagger UI (profile dev) http://localhost:8080/swagger-ui.html
@@ -236,7 +236,7 @@ cd admin-dashboard && npm ci && npm run lint && npm run typecheck && npm test
 cd staff_app && flutter analyze && flutter test
 ```
 
-> **Bảo mật:** không đưa `.env`, `JWT_SECRET`, `QR_TOKEN_SECRET`, mật khẩu hay khóa Cloudinary vào Git. Sau lần đăng nhập đầu tiên, nên xóa `INITIAL_ADMIN_PASSWORD` khỏi `.env`. Khi triển khai thật, dùng profile production (chỉ chạy migration V1 → V3 → V4, không có dữ liệu seed) và tắt OpenAPI (`OPENAPI_ENABLED=false`).
+> **Bảo mật:** không đưa `.env`, `JWT_SECRET`, `QR_TOKEN_SECRET`, mật khẩu hay khóa Cloudinary vào Git. Sau lần đăng nhập đầu tiên, nên xóa `INITIAL_ADMIN_PASSWORD` khỏi `.env`. Khi triển khai thật, dùng profile production (chỉ chạy migration V1 → V3 → V4 → V5, không có dữ liệu seed) và tắt OpenAPI (`OPENAPI_ENABLED=false`).
 
 ---
 

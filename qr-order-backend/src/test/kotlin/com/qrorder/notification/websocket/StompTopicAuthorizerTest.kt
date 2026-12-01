@@ -21,10 +21,11 @@ class StompTopicAuthorizerTest {
         assertEquals(false, authorizer.canSubscribe(guest, "/topic/staff/orders"))
         assertEquals(false, authorizer.canSubscribe(guest, "/topic/kitchen"))
         assertEquals(false, authorizer.canSubscribe(guest, "/topic/kitchen/orders"))
+        assertEquals(false, authorizer.canSubscribe(guest, "/topic/shifts"))
     }
 
     @Test
-    fun `operational topics follow role matrix and ADMIN is excluded`() {
+    fun `operational topics follow the role matrix (ADMIN only on the shifts topic)`() {
         val matrix = mapOf(
             "/topic/staff/orders" to setOf(UserRole.STAFF, UserRole.MANAGER),
             "/topic/staff/ready" to setOf(UserRole.STAFF, UserRole.MANAGER),
@@ -32,6 +33,7 @@ class StompTopicAuthorizerTest {
             "/topic/kitchen" to setOf(UserRole.KITCHEN, UserRole.MANAGER),
             "/topic/kitchen/orders" to setOf(UserRole.KITCHEN, UserRole.MANAGER),
             "/topic/session/42" to setOf(UserRole.STAFF, UserRole.MANAGER),
+            "/topic/shifts" to UserRole.entries.toSet(),
             "/topic/menu" to UserRole.entries.toSet(),
         )
         matrix.forEach { (topic, allowed) ->

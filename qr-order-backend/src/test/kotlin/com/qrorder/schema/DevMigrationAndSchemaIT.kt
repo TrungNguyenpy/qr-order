@@ -11,8 +11,8 @@ import org.springframework.core.env.Environment
 import java.math.BigDecimal
 
 /**
- * Đường DEV: Flyway chạy thật V1 -> V2 (seed) -> V3, sau đó Hibernate `ddl-auto: validate` đối chiếu
- * 26 entity với schema. Spring context khởi động thành công = validate PASS (nếu lệch, context lỗi
+ * Đường DEV: Flyway chạy thật V1 -> V2 (seed) -> V3 -> V4 -> V5, sau đó Hibernate `ddl-auto: validate` đối chiếu
+ * 29 entity với schema. Spring context khởi động thành công = validate PASS (nếu lệch, context lỗi
  * ngay khi khởi tạo EntityManagerFactory). Đóng DB-13 (chạy Flyway thật).
  */
 class DevMigrationAndSchemaIT : IntegrationTestBase() {
@@ -24,26 +24,26 @@ class DevMigrationAndSchemaIT : IntegrationTestBase() {
     lateinit var environment: Environment
 
     @Test
-    fun `flyway applied V1, V2 seed, V3, V4 successfully`() {
+    fun `flyway applied V1, V2 seed, V3, V4, V5 successfully`() {
         val history = jdbc.queryForList(
             "SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank",
         )
-        assertEquals(listOf("1", "2", "3", "4"), history.map { it["version"] })
+        assertEquals(listOf("1", "2", "3", "4", "5"), history.map { it["version"] })
         assertTrue(history.all { it["success"] == true })
     }
 
     @Test
-    fun `schema has exactly the 26 designed tables`() {
+    fun `schema has exactly the 29 designed tables`() {
         assertEquals(EXPECTED_TABLES, tablesInDatabase(jdbc))
     }
 
     @Test
-    fun `hibernate validated 26 entities mapped one-to-one with tables`() {
+    fun `hibernate validated 29 entities mapped one-to-one with tables`() {
         assertEquals("validate", environment.getProperty("spring.jpa.hibernate.ddl-auto"))
         val mappedTables = entityManagerFactory.metamodel.entities
             .map { it.javaType.getAnnotation(Table::class.java).name }
             .toSortedSet()
-        assertEquals(26, entityManagerFactory.metamodel.entities.size)
+        assertEquals(29, entityManagerFactory.metamodel.entities.size)
         assertEquals(EXPECTED_TABLES, mappedTables)
     }
 
@@ -59,7 +59,7 @@ class DevMigrationAndSchemaIT : IntegrationTestBase() {
 
     @Test
     fun `database objects match DATABASE_DESIGN v1_1 counts`() {
-        assertEquals(44L, fx.count("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal"))
+        assertEquals(48L, fx.count("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal"))
         assertEquals(
             9L,
             fx.count(
@@ -74,7 +74,8 @@ class DevMigrationAndSchemaIT : IntegrationTestBase() {
             "option_group", "option_item", "order_batch", "order_item", "order_item_option",
             "order_item_status_history", "orders", "payment_transaction", "product", "product_option_group",
             "qr_code", "refresh_token", "refund_transaction", "restaurant_settings", "service_call",
-            "session_device", "table_session", "transaction_status_history", "user_permission", "users",
+            "session_device", "shift_handovers", "shift_templates", "staff_shifts", "table_session",
+            "transaction_status_history", "user_permission", "users",
         )
 
         fun tablesInDatabase(jdbc: org.springframework.jdbc.core.JdbcTemplate): Set<String> =

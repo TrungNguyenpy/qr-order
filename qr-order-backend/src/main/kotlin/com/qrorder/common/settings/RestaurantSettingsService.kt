@@ -123,6 +123,7 @@ class RestaurantSettingsService(
         settings.bankBin = bank.bin
         settings.bankAccountNo = bank.accountNo
         settings.bankAccountName = bank.accountName
+        request.requireShiftCheckinQr?.let { settings.requireShiftCheckinQr = it }
         val after = snapshot(settings)
 
         val changed = before.keys.filter { !sameValue(before[it], after[it]) }
@@ -167,6 +168,7 @@ class RestaurantSettingsService(
         "bankBin" to s.bankBin,
         "bankAccountNo" to s.bankAccountNo,
         "bankAccountName" to s.bankAccountName,
+        "requireShiftCheckinQr" to s.requireShiftCheckinQr,
     )
 
     /** BigDecimal so sánh theo giá trị (0.08 == 0.0800), còn lại theo equals. */

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component
  * | /topic/staff/orders, /ready   | STAFF, MANAGER                          |
  * | /topic/tables                 | STAFF, MANAGER                          |
  * | /topic/kitchen, /topic/kitchen/orders | KITCHEN, MANAGER                 |
+ * | /topic/shifts                 | mọi nhân viên (ADMIN, MANAGER, STAFF, KITCHEN) |
  * | /topic/menu                   | mọi client đã xác thực                  |
  * | /user/queue/...               | mọi client đã xác thực (kênh riêng)     |
  *
@@ -39,6 +40,7 @@ class StompTopicAuthorizer {
         return when (path) {
             TOPIC_STAFF_ORDERS, TOPIC_STAFF_READY, TOPIC_TABLES -> principal.isStaffWithRole(FLOOR_ROLES)
             TOPIC_KITCHEN, TOPIC_KITCHEN_ORDERS -> principal.isStaffWithRole(KITCHEN_ROLES)
+            TOPIC_SHIFTS -> principal.isStaffWithRole(ALL_STAFF_ROLES)
             TOPIC_MENU -> true
             else -> path.startsWith(USER_QUEUE_PREFIX)
         }
@@ -54,10 +56,13 @@ class StompTopicAuthorizer {
         const val TOPIC_KITCHEN = "/topic/kitchen"
         /** GĐ4: món mới vào bếp / đổi trạng thái / bị hủy (KDS). */
         const val TOPIC_KITCHEN_ORDERS = "/topic/kitchen/orders"
+        /** Chia ca & chốt ca: chỉ tín hiệu đổi (không có tiền); mọi nhân viên nghe được. */
+        const val TOPIC_SHIFTS = "/topic/shifts"
         const val TOPIC_MENU = "/topic/menu"
         const val USER_QUEUE_PREFIX = "/user/queue/"
         private val SESSION_TOPIC = Regex("^/topic/session/(\\d{1,18})$")
         private val FLOOR_ROLES = setOf(UserRole.STAFF, UserRole.MANAGER)
+        private val ALL_STAFF_ROLES = setOf(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF, UserRole.KITCHEN)
         private val KITCHEN_ROLES = setOf(UserRole.KITCHEN, UserRole.MANAGER)
     }
 }

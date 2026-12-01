@@ -212,4 +212,23 @@ class RestaurantSettingsIT : IntegrationTestBase() {
         assertEquals(1L, dbVersion())
         assertTrue(api.auditRows("SETTINGS_CHANGED").isEmpty())
     }
+
+    @Test
+    fun `shift check-in QR flag defaults to false, can be switched on, is audited and omitting it keeps the value`() {
+        api.get("/api/v1/settings", admin.accessToken)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.requireShiftCheckinQr").value(false))
+
+        put("requireShiftCheckinQr" to true)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.requireShiftCheckinQr").value(true))
+            .andExpect(jsonPath("$.data.version").value(2))
+        assertEquals(true, jdbc.queryForObject("SELECT require_shift_checkin_qr FROM restaurant_settings WHERE id = 1", Boolean::class.java))
+        val new = api.jsonOf(api.auditRows("SETTINGS_CHANGED").single()["new_value"])
+        assertEquals(setOf("requireShiftCheckinQr"), new.fieldNames().asSequence().toSet())
+
+        // Không gửi trường (null) = giữ nguyên giá trị hiện tại, không đổi version.
+        put("version" to 2).andExpect(status().isOk).andExpect(jsonPath("$.data.requireShiftCheckinQr").value(true))
+        assertEquals(2L, dbVersion())
+    }
 }

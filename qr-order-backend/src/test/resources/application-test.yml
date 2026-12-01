@@ -36,6 +36,17 @@ app:
     address: "1 Đường Test"
     phone: ""
     tax-code: ""
+  shift:
+    # Cố định để test chia ca không phụ thuộc SHIFT_* của máy chạy test.
+    check-in-early-minutes: 30
+    auto-close-grace-minutes: 120
+    auto-close-interval-ms: 300000
+    overdue-batch-size: 200
+    handover-variance-tolerance: 0
+    checkin-max-attempts-per-window: 5
+    checkin-attempt-window-seconds: 300
+    max-range-days: 31
+    bulk-max-items: 50
   report:
     # GĐ6: cố định để test báo cáo không phụ thuộc REPORT_MAX_RANGE_DAYS của máy chạy test. Có một ca qua nửa đêm (NIGHT).
     max-range-days: 366

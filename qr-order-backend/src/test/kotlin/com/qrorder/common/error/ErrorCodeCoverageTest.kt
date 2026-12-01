@@ -15,6 +15,8 @@ class ErrorCodeCoverageTest {
     private val migrations = listOf(
         "/db/migration/V1__init_schema.sql",
         "/db/migration/V3__add_refresh_token_and_item_history.sql",
+        "/db/migration/V4__add_bank_transfer_settings.sql",
+        "/db/migration/V5__add_staff_shifts_and_handover.sql",
     )
 
     private fun sql(): String = migrations.joinToString("\n") {

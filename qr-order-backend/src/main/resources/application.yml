@@ -137,6 +137,18 @@ app:
     # BR-S07, UC36: chu kỳ quét phiên idle (EXPIRED hoặc needs_attention). Idle timeout đọc từ restaurant_settings.
     expiry-check-interval-ms: ${SESSION_EXPIRY_CHECK_INTERVAL_MS:60000}
     expiry-batch-size: ${SESSION_EXPIRY_BATCH_SIZE:200}
+  shift:
+    # Chia ca & chốt ca (V5). Giờ vào ca sớm tối đa / tự tan ca không phải thu ngân / ngưỡng cảnh báo chênh lệch tiền mặt (VND).
+    check-in-early-minutes: ${SHIFT_CHECK_IN_EARLY_MINUTES:30}
+    auto-close-grace-minutes: ${SHIFT_AUTO_CLOSE_GRACE_MINUTES:120}
+    auto-close-interval-ms: ${SHIFT_AUTO_CLOSE_INTERVAL_MS:300000}
+    overdue-batch-size: ${SHIFT_OVERDUE_BATCH_SIZE:200}
+    handover-variance-tolerance: ${SHIFT_HANDOVER_VARIANCE_TOLERANCE:0}
+    # Chống dò mã chấm công 6 số: số lần nhập tối đa / cửa sổ (giây) cho mỗi nhân viên.
+    checkin-max-attempts-per-window: ${SHIFT_CHECKIN_MAX_ATTEMPTS:10}
+    checkin-attempt-window-seconds: ${SHIFT_CHECKIN_ATTEMPT_WINDOW_SECONDS:300}
+    max-range-days: ${SHIFT_MAX_RANGE_DAYS:31}
+    bulk-max-items: ${SHIFT_BULK_MAX_ITEMS:500}
   report:
     # Giai đoạn 6 (BE-34): khoảng from/to tối đa (ngày) và các ca làm việc để nhóm doanh thu theo ca (groupBy=SHIFT).
     # Giờ theo múi giờ nghiệp vụ Asia/Ho_Chi_Minh, định dạng HH:mm; ca qua nửa đêm (end <= start) tính vào ngày bắt đầu ca.

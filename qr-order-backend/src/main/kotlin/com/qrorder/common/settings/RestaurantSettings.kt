@@ -90,6 +90,10 @@ class RestaurantSettings {
     @Column(name = "bank_account_name", length = 100)
     var bankAccountName: String? = null
 
+    /** V5: bật = Vào ca phải kèm mã TOTP 6 số hiển thị tại quầy (khung 30 giây, dẫn xuất từ QR_TOKEN_SECRET). */
+    @Column(name = "require_shift_checkin_qr", nullable = false)
+    var requireShiftCheckinQr: Boolean = false
+
     @Column(name = "updated_by")
     var updatedBy: Long? = null
 

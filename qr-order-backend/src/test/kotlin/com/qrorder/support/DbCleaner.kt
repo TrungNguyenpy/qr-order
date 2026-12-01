@@ -13,6 +13,9 @@ import org.springframework.transaction.support.TransactionTemplate
  */
 object DbCleaner {
     private val RUNTIME_TABLES = listOf(
+        "shift_handovers",
+        "staff_shifts",
+        "shift_templates",
         "refresh_token",
         "user_permission",
         "audit_log",
@@ -58,7 +61,7 @@ object DbCleaner {
                        order_rate_limit_per_minute = 5, max_item_quantity = 99,
                        order_confirmation_mode = 'FIRST_BATCH_ONLY', require_table_pin = false,
                        cleaning_auto_release = false, bank_bin = NULL, bank_account_no = NULL,
-                       bank_account_name = NULL, updated_by = NULL, version = 1
+                       bank_account_name = NULL, require_shift_checkin_qr = false, updated_by = NULL, version = 1
                  WHERE id = 1""",
             )
         }
