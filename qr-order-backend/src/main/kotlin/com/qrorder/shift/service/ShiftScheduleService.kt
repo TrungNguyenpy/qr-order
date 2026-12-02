@@ -246,17 +246,30 @@ class ShiftScheduleService(
         val reason = ShiftGuards.optionalText(request.reason) ?: throw validation("reason", "Lý do chỉnh là bắt buộc")
         val now = dbClock.now()
 
+        // Ca tương lai (chưa tới cửa sổ mở ca) không có chấm công để chỉnh: đổi giờ dùng PUT /shifts/{id}, bỏ ca thì hủy ca.
+        val windowOpensAt = shift.startAt.minusMinutes(properties.checkInEarlyMinutes)
+        if (now.isBefore(windowOpensAt)) {
+            throw BusinessException(
+                ErrorCode.SHIFT_NOT_STARTED_YET,
+                "Ca chưa tới giờ mở ca (từ ${properties.checkInEarlyMinutes} phút trước giờ bắt đầu), chưa thể chỉnh chấm công. Đổi giờ ca bằng thao tác Sửa ca.",
+            )
+        }
+
         val checkIn = request.checkInAt ?: shift.checkInAt ?: throw validation("checkInAt", "Thiếu giờ vào ca")
         val checkOut = request.checkOutAt ?: shift.checkOutAt
-        if (checkIn.isAfter(now)) throw validation("checkInAt", "Giờ vào ca không được ở tương lai")
-        if (checkOut != null) {
-            if (checkOut.isAfter(now)) throw validation("checkOutAt", "Giờ tan ca không được ở tương lai")
-            if (checkOut.isBefore(checkIn)) throw validation("checkOutAt", "Giờ tan ca phải sau giờ vào ca")
-        }
-        // Đã có phiếu chốt ca thì không được kéo giờ ra ngược lại làm lệch cửa sổ số liệu đã chốt.
+        // Đã có phiếu chốt ca thì không được kéo giờ ra ngược lại làm lệch cửa sổ số liệu đã chốt (kiểm tra trước các ràng buộc giờ).
         val handover = handoverRepository.findByStaffShiftId(requireNotNull(shift.id))
         if (handover != null && (checkIn != shift.checkInAt || checkOut != shift.checkOutAt)) {
             throw BusinessException(ErrorCode.SHIFT_INVALID_STATE, "Ca đã có phiếu chốt ca, không chỉnh giờ chấm công được")
+        }
+        if (checkIn.isAfter(now)) throw validation("checkInAt", "Giờ vào ca không được ở tương lai")
+        // Giờ vào ca không được sớm hơn cửa sổ mở ca (cùng quy tắc Vào ca thật): không nhập giờ của ngày hôm trước cho ca hôm sau.
+        if (checkIn.isBefore(windowOpensAt)) {
+            throw validation("checkInAt", "Giờ vào ca không được sớm hơn ${properties.checkInEarlyMinutes} phút trước giờ bắt đầu ca")
+        }
+        if (checkOut != null) {
+            if (checkOut.isAfter(now)) throw validation("checkOutAt", "Giờ tan ca không được ở tương lai")
+            if (checkOut.isBefore(checkIn)) throw validation("checkOutAt", "Giờ tan ca phải sau giờ vào ca")
         }
 
         val before = snapshot(shift)

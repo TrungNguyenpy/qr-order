@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS, canAccess, canUseDashboard } from "./access";
+import { ACCESS, canAccess, canReviewHandover, canUseDashboard } from "./access";
 import type { CurrentUser } from "./api/types";
 
 const user = (over: Partial<CurrentUser>): CurrentUser => ({
@@ -45,5 +45,21 @@ describe("access rules", () => {
     const rule = { roles: ["ADMIN" as const], permission: "REPORT_VIEW" as const };
     expect(canAccess(user({ role: "ADMIN", permissions: [] }), rule)).toBe(false);
     expect(canAccess(user({ role: "ADMIN", permissions: ["REPORT_VIEW"] }), rule)).toBe(true);
+  });
+});
+
+describe("ca làm việc và chốt ca", () => {
+  it("ADMIN và MANAGER xem lịch ca; STAFF/KITCHEN không vào Admin Dashboard", () => {
+    expect(canAccess(user({ role: "ADMIN" }), ACCESS.shifts)).toBe(true);
+    expect(canAccess(user({ role: "MANAGER" }), ACCESS.shifts)).toBe(true);
+    expect(canAccess(user({ role: "STAFF" }), ACCESS.shifts)).toBe(false);
+    expect(canAccess(user({ role: "KITCHEN" }), ACCESS.shifts)).toBe(false);
+  });
+
+  it("chỉ MANAGER (đang hoạt động) duyệt phiếu chốt ca; ADMIN chỉ xem", () => {
+    expect(canReviewHandover(user({ role: "MANAGER" }))).toBe(true);
+    expect(canReviewHandover(user({ role: "ADMIN" }))).toBe(false);
+    expect(canReviewHandover(user({ role: "MANAGER", status: "LOCKED" }))).toBe(false);
+    expect(canReviewHandover(null)).toBe(false);
   });
 });

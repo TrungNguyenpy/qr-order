@@ -29,6 +29,8 @@ export const ACCESS = {
   tablesManage: { roles: ["ADMIN"] },
   /** CLEANING -> AVAILABLE: STAFF, MANAGER (ADMIN không kế thừa). */
   tablesClean: { roles: ["MANAGER"] },
+  /** Mẫu ca, lịch ca, xem phiếu chốt ca, mã QR chấm công: ADMIN và MANAGER. */
+  shifts: { roles: ["ADMIN", "MANAGER"] },
 } satisfies Record<string, AccessRule>;
 
 /** Có permission hiệu lực (từ /auth/me). */
@@ -47,4 +49,9 @@ export function canViewSessions(user: CurrentUser | null): boolean {
 /** Đơn của phiên, Bill, danh sách Cần xử lý (OrderAccess.FLOOR, BillingAccess.FLOOR): chỉ MANAGER/STAFF, ADMIN không kế thừa. */
 export function canReadFloorData(user: CurrentUser | null): boolean {
   return !!user && user.status === "ACTIVE" && (user.role === "MANAGER" || user.role === "STAFF");
+}
+
+/** Chỉ MANAGER duyệt/đánh dấu phiếu chốt ca (ShiftAccess.REVIEW); ADMIN chỉ xem. */
+export function canReviewHandover(user: CurrentUser | null): boolean {
+  return !!user && user.status === "ACTIVE" && user.role === "MANAGER";
 }

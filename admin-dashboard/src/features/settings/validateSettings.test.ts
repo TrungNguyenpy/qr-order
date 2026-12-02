@@ -16,6 +16,7 @@ const base: Values = {
   maxItemQuantity: "99",
   orderConfirmationMode: "FIRST_BATCH_ONLY",
   requireTablePin: false,
+  requireShiftCheckinQr: false,
   cleaningAutoRelease: false,
   bankBin: "",
   bankAccountNo: "",
@@ -23,6 +24,10 @@ const base: Values = {
 };
 
 describe("validateSettings", () => {
+  it("cờ yêu cầu mã chấm công được gửi đúng giá trị (bật/tắt)", () => {
+    expect(validateSettings(base, 1).input?.requireShiftCheckinQr).toBe(false);
+    expect(validateSettings({ ...base, requireShiftCheckinQr: true }, 1).input?.requireShiftCheckinQr).toBe(true);
+  });
   it("chuyển % sang tỷ lệ và gửi kèm version", () => {
     const r = validateSettings(base, 7);
     expect(r.errors).toEqual({});

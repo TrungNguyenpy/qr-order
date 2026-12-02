@@ -161,6 +161,11 @@ enum class ErrorCode(
     SHIFT_CHECK_IN_TOO_EARLY(HttpStatus.CONFLICT, "Chưa đến giờ được vào ca"),
     /** Ca đã kết thúc: không vào ca, không tạo/sửa/hủy; Manager dùng /adjust hoặc /mark-absent. */
     SHIFT_ALREADY_ENDED(HttpStatus.CONFLICT, "Ca làm việc đã kết thúc"),
+    /**
+     * /adjust chỉ dành cho ca đã tới (hoặc qua) thời điểm mở ca: now >= start_at - check-in-early-minutes.
+     * Ca tương lai muốn đổi giờ thì dùng PUT /shifts/{id}; muốn bỏ thì hủy ca.
+     */
+    SHIFT_NOT_STARTED_YET(HttpStatus.UNPROCESSABLE_ENTITY, "Ca chưa tới giờ mở ca, chưa thể chỉnh chấm công"),
     SHIFT_TEMPLATE_INACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Mẫu ca đã ngừng sử dụng"),
     /** Nhân viên không tồn tại, không hoạt động hoặc role không được xếp ca. */
     SHIFT_USER_NOT_ASSIGNABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Nhân viên không thể được xếp ca"),

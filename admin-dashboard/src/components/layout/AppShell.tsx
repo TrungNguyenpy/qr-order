@@ -16,7 +16,7 @@ import { NAV } from "./nav";
 
 const ROLE_LABEL = { ADMIN: "Quản trị viên", MANAGER: "Quản lý", STAFF: "Nhân viên", KITCHEN: "Bếp" } as const;
 
-function NavIcon({ name }: { name: "table" | "menu" | "users" | "settings" | "report" | "session" | "ops" }) {
+function NavIcon({ name }: { name: "table" | "menu" | "users" | "settings" | "report" | "session" | "ops" | "shift" }) {
   const p = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   switch (name) {
     case "table":
@@ -45,6 +45,13 @@ function NavIcon({ name }: { name: "table" | "menu" | "users" | "settings" | "re
       return (
         <svg {...p} aria-hidden="true">
           <path d="M12 3 3 19h18L12 3zM12 10v4M12 17v.5" />
+        </svg>
+      );
+    case "shift":
+      return (
+        <svg {...p} aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7v5l3 2" />
         </svg>
       );
     case "menu":
@@ -142,6 +149,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const items = NAV.filter((n) => canAccess(user, n.rule));
+  // Chỉ mục khớp dài nhất được đánh dấu (/shifts không sáng khi đang ở /shifts/templates).
+  const activeHref = items
+    .filter((n) => pathname === n.href || pathname.startsWith(`${n.href}/`))
+    .reduce<string | null>((best, n) => (best === null || n.href.length > best.length ? n.href : best), null);
 
   const sidebar = (
     <nav aria-label="Điều hướng chính" className="flex h-full flex-col">
@@ -151,7 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <ul className="flex-1 space-y-0.5 px-2 py-2">
         {items.map((n) => {
-          const active = pathname === n.href || pathname.startsWith(`${n.href}/`);
+          const active = n.href === activeHref;
           return (
             <li key={n.href}>
               <Link

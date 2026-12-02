@@ -34,6 +34,7 @@ interface FormValues {
   orderConfirmationMode: OrderConfirmationMode;
   requireTablePin: boolean;
   cleaningAutoRelease: boolean;
+  requireShiftCheckinQr: boolean;
   bankBin: string;
   bankAccountNo: string;
   bankAccountName: string;
@@ -65,6 +66,7 @@ function toForm(s: SettingsDto): FormValues {
     orderConfirmationMode: s.orderConfirmationMode,
     requireTablePin: s.requireTablePin,
     cleaningAutoRelease: s.cleaningAutoRelease,
+    requireShiftCheckinQr: s.requireShiftCheckinQr,
     bankBin: s.bankBin ?? "",
     bankAccountNo: s.bankAccountNo ?? "",
     bankAccountName: s.bankAccountName ?? "",
@@ -135,6 +137,7 @@ export function validateSettings(v: FormValues, version: number): { errors: Erro
       orderConfirmationMode: v.orderConfirmationMode,
       requireTablePin: v.requireTablePin,
       cleaningAutoRelease: v.cleaningAutoRelease,
+      requireShiftCheckinQr: v.requireShiftCheckinQr,
       bankBin: bankBin || null,
       bankAccountNo: bankAccountNo || null,
       bankAccountName: bankAccountName || null,
@@ -282,6 +285,15 @@ function SettingsForm({ data }: { data: SettingsDto }) {
           description="Khách phải nhập mã PIN 4 số (do nhân viên đọc) trước khi gửi order, chống đặt món từ xa."
           checked={values.requireTablePin}
           onChange={(v) => set("requireTablePin", v)}
+        />
+      </Section>
+
+      <Section title="Chấm công ca làm việc" description="Chống chấm công từ xa: mã 6 số đổi mỗi 30 giây, chỉ hiển thị tại quầy (Lịch ca → Mã QR chấm công).">
+        <ToggleRow
+          label="Yêu cầu mã chấm công tại quầy khi Vào ca"
+          description="Bật: nhân viên phải quét/nhập mã đang hiển thị ở quầy mới Vào ca được. Tắt: Vào ca không cần mã (mặc định)."
+          checked={values.requireShiftCheckinQr}
+          onChange={(v) => set("requireShiftCheckinQr", v)}
         />
       </Section>
 

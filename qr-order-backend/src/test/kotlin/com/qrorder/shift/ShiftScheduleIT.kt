@@ -377,6 +377,52 @@ class ShiftScheduleIT : ShiftIntegrationTestBase() {
             .isError(409, "SHIFT_INVALID_STATE")
     }
 
+    @Test
+    fun `adjust is rejected for a future shift that has not reached its check-in window`() {
+        val now = OffsetDateTime.now(ZoneOffset.UTC)
+        // Ca ngày mai: chưa tới cửa sổ mở ca. Dù nhập giờ vào hợp lệ (quá khứ) cũng không được chuyển sang CHECKED_IN.
+        val tomorrow = insertShift(worker.id, 600, 900)
+        api.post("/api/v1/shifts/$tomorrow/adjust", manager.accessToken,
+            mapOf("checkInAt" to now.minusMinutes(5).toString(), "reason" to "Thử chỉnh ca ngày mai", "version" to version(tomorrow)))
+            .isError(422, "SHIFT_NOT_STARTED_YET")
+        assertEquals("SCHEDULED", shiftStatus(tomorrow))
+        assertEquals(0, api.auditRows("SHIFT_ADJUSTED").size)
+
+        // Còn 45 phút mới bắt đầu (cửa sổ mở ca là 30 phút): vẫn chưa được.
+        val soon = insertShift(worker2.id, 45, 300)
+        api.post("/api/v1/shifts/$soon/adjust", manager.accessToken,
+            mapOf("checkInAt" to now.toString(), "reason" to "Sớm quá", "version" to version(soon)))
+            .isError(422, "SHIFT_NOT_STARTED_YET")
+        assertEquals("SCHEDULED", shiftStatus(soon))
+    }
+
+    @Test
+    fun `adjust accepts a shift inside its check-in window and rejects a check-in earlier than the window`() {
+        val now = OffsetDateTime.now(ZoneOffset.UTC)
+        // Còn 20 phút mới bắt đầu (trong cửa sổ 30 phút): được chỉnh, giờ vào = bây giờ.
+        val inWindow = insertShift(worker.id, 20, 300)
+        api.post("/api/v1/shifts/$inWindow/adjust", manager.accessToken,
+            mapOf("checkInAt" to now.toString(), "reason" to "Quên bấm vào ca", "version" to version(inWindow)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("CHECKED_IN"))
+
+        // Ca đã bắt đầu 60 phút trước: giờ vào ca sớm hơn 45 phút trước giờ bắt đầu (ví dụ "ngày hôm trước") bị chặn.
+        val started = insertShift(worker2.id, -60, 300)
+        api.post("/api/v1/shifts/$started/adjust", manager.accessToken,
+            mapOf("checkInAt" to now.minusMinutes(60 + 45).toString(), "reason" to "Nhầm ngày", "version" to version(started)))
+            .isError(400, "VALIDATION_FAILED")
+        api.post("/api/v1/shifts/$started/adjust", manager.accessToken,
+            mapOf("checkInAt" to now.minusDays(1).toString(), "reason" to "Nhầm ngày", "version" to version(started)))
+            .isError(400, "VALIDATION_FAILED")
+        assertEquals("SCHEDULED", shiftStatus(started))
+
+        // Vào ca sớm 15 phút so với giờ bắt đầu (còn trong cửa sổ) thì hợp lệ.
+        api.post("/api/v1/shifts/$started/adjust", manager.accessToken,
+            mapOf("checkInAt" to now.minusMinutes(60 + 15).toString(), "reason" to "Vào sớm", "version" to version(started)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("CHECKED_IN"))
+    }
+
     // ------------------------------------------------------------------------------------------ đọc và phân quyền
 
     @Test

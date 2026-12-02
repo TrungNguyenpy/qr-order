@@ -102,6 +102,8 @@ export interface SettingsDto {
   orderConfirmationMode: OrderConfirmationMode;
   requireTablePin: boolean;
   cleaningAutoRelease: boolean;
+  /** Bật: nhân viên phải nhập mã 6 số (TOTP 30 giây, hiển thị tại quầy) khi Vào ca. */
+  requireShiftCheckinQr: boolean;
   /** Tài khoản nhận tiền VietQR; null = chưa cấu hình (không hiển thị mã QR chuyển khoản). */
   bankBin: string | null;
   bankAccountNo: string | null;
@@ -553,4 +555,127 @@ export interface ServiceSegment {
 export interface ServiceTimeReport {
   servedItems: number;
   segments: ServiceSegment[];
+}
+
+// ------------------------------------------------------------------------------------------------ Ca làm việc & chốt ca (V5)
+
+export type StaffShiftStatus = "SCHEDULED" | "CHECKED_IN" | "COMPLETED" | "ABSENT" | "CANCELLED";
+export type DutyRole = "CASHIER" | "SERVER" | "KITCHEN" | "SUPERVISOR";
+export type HandoverStatus = "PENDING_REVIEW" | "APPROVED" | "FLAGGED";
+
+export interface ShiftTemplate {
+  id: number;
+  name: string;
+  /** "HH:mm" */
+  startTime: string;
+  endTime: string;
+  /** end <= start: ca qua đêm, kết thúc vào ngày hôm sau. */
+  overnight: boolean;
+  active: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+  version: number;
+}
+
+export interface HandoverSummary {
+  id: number;
+  status: HandoverStatus;
+  closingCash: number;
+  variance: number;
+  submittedAt: string | null;
+}
+
+export interface StaffShift {
+  id: number;
+  userId: number;
+  userFullName: string | null;
+  userRole: UserRole | null;
+  /** yyyy-MM-dd theo Asia/Ho_Chi_Minh của giờ bắt đầu ca. */
+  workDate: string;
+  templateId: number | null;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  overnight: boolean;
+  startAt: string;
+  endAt: string;
+  dutyRole: DutyRole | null;
+  note: string | null;
+  status: StaffShiftStatus;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  lateMinutes: number | null;
+  openingCash: number | null;
+  autoCheckedOut: boolean;
+  cancelReason: string | null;
+  cancelledAt: string | null;
+  handover: HandoverSummary | null;
+  version: number;
+}
+
+export interface AssignableStaff {
+  id: number;
+  username: string;
+  fullName: string;
+  role: UserRole;
+}
+
+export interface OverdueShifts {
+  notCheckedIn: StaffShift[];
+  notCheckedOut: StaffShift[];
+  handoversPendingReview: number;
+}
+
+export interface BulkCreateShiftsResult {
+  created: StaffShift[];
+}
+
+export interface CopyWeekResult {
+  created: StaffShift[];
+  skippedInactiveUsers: number;
+}
+
+export interface ShiftCheckinQr {
+  /** 6 chữ số. */
+  code: string;
+  /** Nội dung để vẽ QR (`QRORDER-CHECKIN:123456`). */
+  qrPayload: string;
+  validUntil: string;
+  remainingSeconds: number;
+  stepSeconds: number;
+  /** Cờ `requireShiftCheckinQr` hiện tại: false thì mã vẫn sinh được nhưng Vào ca chưa bắt buộc. */
+  required: boolean;
+}
+
+export interface ShiftHandover {
+  id: number;
+  staffShiftId: number;
+  userId: number;
+  userFullName: string | null;
+  shiftName: string | null;
+  workDate: string | null;
+  windowFrom: string;
+  windowTo: string;
+  openingCash: number;
+  cashSales: number;
+  transferSales: number;
+  cardSales: number;
+  otherSales: number;
+  totalSales: number;
+  cashRefunds: number;
+  paymentCount: number;
+  expectedCash: number;
+  closingCash: number;
+  /** Dương là thừa, âm là thiếu. */
+  variance: number;
+  /** |variance| vượt ngưỡng cảnh báo (chỉ cảnh báo, không tự đánh dấu). */
+  exceedsTolerance: boolean;
+  note: string | null;
+  status: HandoverStatus;
+  submittedAt: string | null;
+  reviewedBy: number | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  version: number;
 }
