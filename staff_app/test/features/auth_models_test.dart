@@ -71,11 +71,16 @@ void main() {
     List<AppTab> tabs(StaffUser user) => tabsFor(user);
 
     test(
-      'STAFF thấy bàn, đơn, tài khoản; thu ngân chỉ khi có PAYMENT_PROCESS',
+      'STAFF thấy bàn, đơn, ca làm, tài khoản; thu ngân chỉ khi có PAYMENT_PROCESS',
       () {
         expect(
           tabs(_user('STAFF')),
-          equals(<AppTab>[AppTab.tables, AppTab.orders, AppTab.account]),
+          equals(<AppTab>[
+            AppTab.tables,
+            AppTab.orders,
+            AppTab.shifts,
+            AppTab.account,
+          ]),
         );
         expect(
           tabs(_user('STAFF', <String>['PAYMENT_PROCESS'])),
@@ -83,15 +88,20 @@ void main() {
             AppTab.tables,
             AppTab.orders,
             AppTab.cashier,
+            AppTab.shifts,
             AppTab.account,
           ]),
         );
       },
     );
 
-    test('KITCHEN chỉ thấy bếp và tài khoản (không vào /tables)', () {
+    test('KITCHEN chỉ thấy bếp, ca làm và tài khoản (không vào /tables)', () {
       final kitchen = _user('KITCHEN');
-      expect(tabs(kitchen), equals(<AppTab>[AppTab.kitchen, AppTab.account]));
+      expect(
+        tabs(kitchen),
+        equals(<AppTab>[AppTab.kitchen, AppTab.shifts, AppTab.account]),
+      );
+      expect(canAccessPath('/shifts', kitchen), isTrue);
       expect(canAccessPath('/tables', kitchen), isFalse);
       expect(homePathFor(kitchen), equals('/kitchen'));
     });

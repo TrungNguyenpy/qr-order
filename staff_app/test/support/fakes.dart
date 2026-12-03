@@ -12,6 +12,8 @@ import 'package:staff_app/features/menu/data/menu_repository.dart';
 import 'package:staff_app/features/menu/domain/menu_models.dart';
 import 'package:staff_app/features/orders/data/orders_repository.dart';
 import 'package:staff_app/features/orders/domain/order_models.dart';
+import 'package:staff_app/features/shifts/data/shifts_repository.dart';
+import 'package:staff_app/features/shifts/domain/shift_models.dart';
 import 'package:staff_app/features/support/data/service_call_repository.dart';
 import 'package:staff_app/features/support/domain/service_call_models.dart';
 import 'package:staff_app/features/tables/data/tables_repository.dart';
@@ -392,4 +394,193 @@ class FakeBillingRepository implements BillingRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     '${invocation.memberName} không dùng trong test',
   );
+}
+
+
+// ---------------------------------------------------------------------------
+// Ca làm việc & chốt ca.
+// ---------------------------------------------------------------------------
+
+/// Thời điểm cố định dùng trong test ca làm (UTC).
+final DateTime fakeShiftNow = DateTime.utc(2026, 12, 2, 1);
+
+/// Dựng một ca cho test. Mặc định: ca chưa vào, bắt đầu sau [fakeShiftNow] 10 phút.
+StaffShift fakeShift({
+  int id = 10,
+  ShiftStatus status = ShiftStatus.scheduled,
+  DateTime? startAt,
+  DateTime? endAt,
+  String name = 'Ca Sáng',
+  DutyRole? dutyRole = DutyRole.server,
+  DateTime? checkInAt,
+  DateTime? checkOutAt,
+  int? lateMinutes,
+  int? openingCash,
+  bool autoCheckedOut = false,
+  String? cancelReason,
+  HandoverSummary? handover,
+  String? note,
+}) {
+  final start = startAt ?? fakeShiftNow.add(const Duration(minutes: 10));
+  return StaffShift(
+    id: id,
+    userId: 1,
+    userFullName: 'Nguyễn Văn A',
+    workDate: '2026-12-02',
+    shiftName: name,
+    startTime: '08:00',
+    endTime: '16:00',
+    overnight: false,
+    startAt: start,
+    endAt: endAt ?? start.add(const Duration(hours: 8)),
+    dutyRole: dutyRole,
+    note: note,
+    status: status,
+    checkInAt: checkInAt,
+    checkOutAt: checkOutAt,
+    lateMinutes: lateMinutes,
+    openingCash: openingCash,
+    autoCheckedOut: autoCheckedOut,
+    cancelReason: cancelReason,
+    handover: handover,
+    version: 1,
+  );
+}
+
+MyShifts fakeMyShifts(
+  List<StaffShift> shifts, {
+  bool cashier = false,
+  int? suggestedOpeningCash,
+  bool requireCheckinCode = false,
+}) => MyShifts(
+  shifts: shifts,
+  cashier: cashier,
+  suggestedOpeningCash: suggestedOpeningCash,
+  requireCheckinCode: requireCheckinCode,
+  serverTime: fakeShiftNow,
+);
+
+HandoverPreview fakePreview({
+  int? openingCash = 500000,
+  int cashSales = 1200000,
+  int cashRefunds = 100000,
+  int pending = 0,
+  bool canSubmit = true,
+  bool alreadySubmitted = false,
+}) => HandoverPreview(
+  staffShiftId: 10,
+  windowFrom: fakeShiftNow,
+  windowTo: fakeShiftNow.add(const Duration(hours: 8)),
+  openingCash: openingCash,
+  cashSales: cashSales,
+  transferSales: 300000,
+  cardSales: 50000,
+  otherSales: 0,
+  totalSales: cashSales + 350000,
+  cashRefunds: cashRefunds,
+  paymentCount: 7,
+  expectedCash: openingCash == null ? null : openingCash + cashSales - cashRefunds,
+  pendingTransactions: pending,
+  canSubmit: canSubmit,
+  alreadySubmitted: alreadySubmitted,
+);
+
+/// Kho ca làm giả: ghi lại lời gọi, kịch bản do từng test đặt.
+class FakeShiftsRepository implements ShiftsRepository {
+  MyShifts myShiftsResult = fakeMyShifts(const <StaffShift>[]);
+  ApiException? myShiftsError;
+
+  /// Giữ lời gọi `myShifts` ở trạng thái đang tải (test Loading).
+  Completer<void>? myShiftsGate;
+  int myShiftsCalls = 0;
+  final List<String> myShiftsRanges = <String>[];
+
+  ApiException? actionError;
+  final List<String> calls = <String>[];
+
+  HandoverPreview previewResult = fakePreview();
+  ApiException? previewError;
+  int previewCalls = 0;
+
+  /// `closingCash` / `requestId` của các lần nộp biên bản.
+  final List<Map<String, Object?>> submitted = <Map<String, Object?>>[];
+  ApiException? submitError;
+
+  @override
+  Future<MyShifts> myShifts({required String from, required String to}) async {
+    myShiftsCalls++;
+    myShiftsRanges.add('$from..$to');
+    final gate = myShiftsGate;
+    if (gate != null) await gate.future;
+    final error = myShiftsError;
+    if (error != null) throw error;
+    return myShiftsResult;
+  }
+
+  @override
+  Future<StaffShift> checkIn(
+    int shiftId, {
+    int? openingCash,
+    String? checkinCode,
+  }) async {
+    calls.add('checkIn:$shiftId:${openingCash ?? ''}:${checkinCode ?? ''}');
+    final error = actionError;
+    if (error != null) throw error;
+    return fakeShift(id: shiftId, status: ShiftStatus.checkedIn);
+  }
+
+  @override
+  Future<StaffShift> checkOut(int shiftId) async {
+    calls.add('checkOut:$shiftId');
+    final error = actionError;
+    if (error != null) throw error;
+    return fakeShift(id: shiftId, status: ShiftStatus.completed);
+  }
+
+  @override
+  Future<HandoverPreview> handoverPreview(int shiftId) async {
+    previewCalls++;
+    final error = previewError;
+    if (error != null) throw error;
+    return previewResult;
+  }
+
+  @override
+  Future<ShiftHandover> submitHandover(
+    int shiftId, {
+    required String requestId,
+    required int closingCash,
+    String? note,
+    int? openingCash,
+  }) async {
+    submitted.add(<String, Object?>{
+      'shiftId': shiftId,
+      'requestId': requestId,
+      'closingCash': closingCash,
+      'note': note,
+      'openingCash': openingCash,
+    });
+    final error = submitError;
+    if (error != null) throw error;
+    final expected = (openingCash ?? previewResult.openingCash ?? 0) +
+        previewResult.cashSales -
+        previewResult.cashRefunds;
+    return ShiftHandover(
+      id: 99,
+      staffShiftId: shiftId,
+      openingCash: openingCash ?? previewResult.openingCash ?? 0,
+      cashSales: previewResult.cashSales,
+      transferSales: previewResult.transferSales,
+      cardSales: previewResult.cardSales,
+      otherSales: previewResult.otherSales,
+      totalSales: previewResult.totalSales,
+      cashRefunds: previewResult.cashRefunds,
+      paymentCount: previewResult.paymentCount,
+      expectedCash: expected,
+      closingCash: closingCash,
+      variance: closingCash - expected,
+      exceedsTolerance: false,
+      status: HandoverStatus.pendingReview,
+    );
+  }
 }

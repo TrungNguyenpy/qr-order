@@ -210,13 +210,15 @@ void main() {
           StompTopics.tables,
           StompTopics.staffOrders,
           StompTopics.staffReady,
+          StompTopics.shifts,
         ]),
       );
       expect(
         topicsForRole(UserRole.kitchen),
-        equals(<String>[StompTopics.kitchenOrders]),
+        equals(<String>[StompTopics.kitchenOrders, StompTopics.shifts]),
       );
-      expect(topicsForRole(UserRole.manager), hasLength(4));
+      expect(topicsForRole(UserRole.manager), hasLength(5));
+      expect(topicsForRole(UserRole.manager), contains(StompTopics.shifts));
       expect(topicsForRole(UserRole.admin), isEmpty);
     });
   });

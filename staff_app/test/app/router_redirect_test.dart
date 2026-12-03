@@ -51,6 +51,12 @@ void main() {
       },
     );
 
+    test('/shifts: STAFF, KITCHEN và MANAGER đều vào được', () {
+      expect(resolveRedirect(_auth(UserRole.staff), '/shifts'), isNull);
+      expect(resolveRedirect(_auth(UserRole.kitchen), '/shifts'), isNull);
+      expect(resolveRedirect(_auth(UserRole.manager), '/shifts'), isNull);
+    });
+
     test('đổi mật khẩu luôn được phép khi đã đăng nhập', () {
       expect(
         resolveRedirect(_auth(UserRole.kitchen), '/change-password'),

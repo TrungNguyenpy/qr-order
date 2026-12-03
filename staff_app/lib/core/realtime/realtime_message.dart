@@ -12,11 +12,15 @@ class StompTopics {
   static const String staffReady = '/topic/staff/ready';
   static const String kitchenOrders = '/topic/kitchen/orders';
 
+  /// Tín hiệu ca làm việc/chốt ca; mọi nhân viên (không gồm ADMIN trong Staff App) đều nghe.
+  static const String shifts = '/topic/shifts';
+
   static String session(int sessionId) => '/topic/session/$sessionId';
 }
 
 /// Các kênh mỗi vai trò được phép subscribe (khớp `StompTopicAuthorizer`):
-/// STAFF/MANAGER: tables, staff/orders, staff/ready; KITCHEN/MANAGER: kitchen/orders.
+/// STAFF/MANAGER: tables, staff/orders, staff/ready; KITCHEN/MANAGER: kitchen/orders;
+/// mọi vai trò vận hành: shifts.
 /// ADMIN không có kênh vận hành.
 List<String> topicsForRole(UserRole role) {
   switch (role) {
@@ -26,15 +30,17 @@ List<String> topicsForRole(UserRole role) {
         StompTopics.staffOrders,
         StompTopics.staffReady,
         StompTopics.kitchenOrders,
+        StompTopics.shifts,
       ];
     case UserRole.staff:
       return const <String>[
         StompTopics.tables,
         StompTopics.staffOrders,
         StompTopics.staffReady,
+        StompTopics.shifts,
       ];
     case UserRole.kitchen:
-      return const <String>[StompTopics.kitchenOrders];
+      return const <String>[StompTopics.kitchenOrders, StompTopics.shifts];
     case UserRole.admin:
       return const <String>[];
   }

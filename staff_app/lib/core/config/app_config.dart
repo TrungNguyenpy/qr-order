@@ -39,5 +39,13 @@ class AppConfig {
   /// Gộp nhiều sự kiện realtime liên tiếp thành một lần tải lại.
   static const Duration realtimeRefreshDebounce = Duration(milliseconds: 500);
 
+  /// Chỉ để GỢI Ý trên giao diện (bật/tắt nút Vào ca): khớp mặc định
+  /// `app.shift.check-in-early-minutes` của backend. Backend luôn là nguồn quyết
+  /// định (`SHIFT_CHECK_IN_TOO_EARLY`), nên đổi cấu hình backend không làm sai nghiệp vụ.
+  static const int shiftCheckInEarlyMinutes = 30;
+
+  /// Chu kỳ làm mới đồng hồ trên màn "Ca của tôi" (để nút Vào ca tự mở đúng giờ).
+  static const Duration shiftClockTick = Duration(seconds: 30);
+
   static const String appVersionLabel = '0.3.0 (Đợt 3)';
 }

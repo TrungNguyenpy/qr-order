@@ -6,6 +6,7 @@ import '../../features/billing/data/billing_repository.dart';
 import '../../features/menu/data/menu_repository.dart';
 import '../../features/support/data/service_call_repository.dart';
 import '../../features/orders/data/orders_repository.dart';
+import '../../features/shifts/data/shifts_repository.dart';
 import '../../features/tables/data/tables_repository.dart';
 import '../config/server_url.dart';
 import '../network/api_client.dart';
@@ -79,6 +80,10 @@ final menuRepositoryProvider = Provider<MenuRepository>(
 
 final billingRepositoryProvider = Provider<BillingRepository>(
   (ref) => BillingRepository(ref.watch(apiClientProvider)),
+);
+
+final shiftsRepositoryProvider = Provider<ShiftsRepository>(
+  (ref) => ShiftsRepository(ref.watch(apiClientProvider)),
 );
 
 /// Dịch vụ STOMP dùng chung. Vòng đời (start/stop) do `SessionController` điều khiển.

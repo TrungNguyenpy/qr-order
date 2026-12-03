@@ -10,6 +10,7 @@ import '../features/auth/presentation/startup_screen.dart';
 import '../features/billing/presentation/cashier_screen.dart';
 import '../features/kitchen/presentation/kitchen_screen.dart';
 import '../features/orders/presentation/orders_screen.dart';
+import '../features/shifts/presentation/my_shifts_screen.dart';
 import '../features/shell/nav_access.dart';
 import '../features/shell/shell_scaffold.dart';
 import '../features/tables/presentation/floor_plan_screen.dart';
@@ -93,6 +94,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppTab.cashier.path,
                 builder: (_, __) => const CashierScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppTab.shifts.path,
+                builder: (_, __) => const MyShiftsScreen(),
               ),
             ],
           ),

@@ -18,6 +18,8 @@ IconData _iconFor(AppTab tab) {
       return Icons.soup_kitchen_outlined;
     case AppTab.cashier:
       return Icons.payments_outlined;
+    case AppTab.shifts:
+      return Icons.schedule_rounded;
     case AppTab.account:
       return Icons.person_outline_rounded;
   }

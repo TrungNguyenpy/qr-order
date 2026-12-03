@@ -7,6 +7,7 @@ enum AppTab {
   orders('/orders', 'Đơn hàng'),
   kitchen('/kitchen', 'Bếp'),
   cashier('/cashier', 'Thu ngân'),
+  shifts('/shifts', 'Ca làm'),
   account('/account', 'Tài khoản');
 
   const AppTab(this.path, this.label);
@@ -29,6 +30,9 @@ bool canAccessTab(AppTab tab, StaffUser user) {
       return (user.role == UserRole.staff || user.role == UserRole.manager) &&
           (user.role == UserRole.manager ||
               user.can(Permission.paymentProcess));
+    case AppTab.shifts:
+      // Mọi vai trò dùng được Staff App đều có ca làm (ADMIN bị loại bởi canUseStaffApp).
+      return true;
     case AppTab.account:
       return true;
   }

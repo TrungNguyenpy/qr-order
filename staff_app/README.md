@@ -128,3 +128,8 @@ docs/apply_staff_app_progress_dot1.py   # ghi tiến độ vào PROJECT_PROGRESS
 14. Tính tiền, thu một phần tiền mặt, rồi *Void hóa đơn* (Manager) → hóa đơn VOID_PENDING → *Ghi nhận hoàn tiền* đủ số → hóa đơn chuyển *Đã Void*, order chờ hóa đơn thay thế → *Tạo hóa đơn thay thế*.
 15. Tính tiền nhưng chưa thu: *Mở lại phiên* → bàn về Đang phục vụ, gọi thêm món, tính tiền lại.
 16. Màn Thu ngân → *Cần xử lý* liệt kê các hóa đơn ở bước 14.
+
+## Ca làm việc & chốt ca (đợt bổ sung, chưa kiểm chứng)
+
+- Tab **Ca làm** (STAFF, KITCHEN, MANAGER): xem ca của tôi, **Vào ca** (thu ngân nhập tiền đầu ca; khi nhà hàng bật mã chấm công thì nhập mã 6 số hoặc dán `QRORDER-CHECKIN:<mã>`), **Ra ca**. Thu ngân (quyền `PAYMENT_PROCESS`, hoặc MANAGER) ra ca bằng **Chốt ca & ra ca**: xem số liệu tạm tính, nhập tiền mặt đếm được, nộp biên bản chờ Quản lý duyệt.
+- Camera quét QR chấm công chưa có (chưa thêm gói quét).

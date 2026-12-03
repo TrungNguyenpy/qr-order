@@ -74,6 +74,14 @@ class ApiPaths {
       '$_p/sessions/$sessionId/force-close';
   static String orderBills(int orderId) => '$_p/orders/$orderId/bills';
 
+  // --- Ca làm việc & chốt ca (ALL_STAFF; chốt ca cần PAYMENT_PROCESS) ---
+  static const String shiftsMy = '$_p/shifts/my';
+  static String shiftCheckIn(int shiftId) => '$_p/shifts/$shiftId/check-in';
+  static String shiftCheckOut(int shiftId) => '$_p/shifts/$shiftId/check-out';
+  static String handoverPreview(int shiftId) =>
+      '$_p/shifts/$shiftId/handover-preview';
+  static String shiftHandover(int shiftId) => '$_p/shifts/$shiftId/handover';
+
   /// Kiểm tra máy chủ sống (Spring Actuator, công khai).
   static const String health = '/actuator/health';
 }
